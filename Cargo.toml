@@ -1,20 +1,25 @@
-# https://kryptografie.de/kryptografie/chiffre/doppelter-spaltentausch.htm
-# https://infsec.de/doppelwuerfel/Doppelwuerfel_Tim_Wambach_final.pdf
-
 [workspace]
 resolver = "3"
-members = ["dtc-logic", "dtc-tui"]
+members = ["dtc-core", "dtc-cli"]
+
+[workspace.package]
+edition = "2024"
+authors = ["GPT-5 mini"]
+description = "Implementation of a double transposition cipher"
 
 [workspace.dependencies]
-itertools = "0.14"
-unicode-segmentation = "1.12"
-pretty_assertions = "1.4"
-rstest = "0.26"
-ratatui = "0.30.0"
-crossterm = "0.29.0"
+# Use broad, major-version constraints so Cargo will pick the latest compatible releases
+clap = "4"
+quickcheck = "1"
+rand = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+assert_cmd = "2"
+predicates = "3"
+tempfile = "3"
 
 [profile.release]
-codegen-units = 1
-lto = true
-opt-level = "s"
+opt-level = 3
 strip = true
+lto = true
+codegen-units = 1

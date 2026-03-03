@@ -1,4 +1,4 @@
-use clap::{Arg, ArgAction, Command};
+use clap::{Arg, Command};
 use dtc_core::{DoubleTransposition, normalize_plaintext};
 use std::error::Error;
 use std::fs;
@@ -21,7 +21,7 @@ fn build_cli() -> Command {
                 .short('k')
                 .long("key1")
                 .help("First keyword (columns)")
-                .required(false)
+                .required(true)
                 .num_args(1),
         )
         .arg(
@@ -29,7 +29,7 @@ fn build_cli() -> Command {
                 .short('K')
                 .long("key2")
                 .help("Second keyword (rows)")
-                .required(false)
+                .required(true)
                 .num_args(1),
         )
         .arg(
@@ -53,19 +53,6 @@ fn build_cli() -> Command {
                 .short('o')
                 .long("output-file")
                 .help("Path to write output when using --input-file. If omitted a default <input-stem>_output.txt will be used")
-                .required(false)
-                .num_args(1),
-        )
-        .arg(
-            Arg::new("no-pad")
-                .long("no-pad")
-                .help("Disable padding (useful when you want exact-length output)")
-                .action(ArgAction::SetTrue),
-        )
-        .arg(
-            Arg::new("pad-char")
-                .long("pad-char")
-                .help("Padding character to use when padding is enabled (default 'X')")
                 .required(false)
                 .num_args(1),
         )
@@ -97,17 +84,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let text_arg = matches.get_one::<String>("text");
     let input_file_arg = matches.get_one::<String>("input-file");
     let output_file_arg = matches.get_one::<String>("output-file");
-    let no_pad = matches.get_flag("no-pad");
-    let pad_char = matches.get_one::<String>("pad-char");
 
-    // If mandatory arguments are missing, print the exact same help text as `--help` and exit.
-    if mode.is_none() || key1.is_none() || key2.is_none() {
-        let mut cmd = build_cli();
-        cmd.print_long_help()?; // prints the same long help output as `--help`
-        println!();
-        std::process::exit(0);
-    }
-
+    // clap will enforce required keys; unwrap is safe here
     let mode = mode.unwrap().as_str();
     let key1 = key1.unwrap().clone();
     let key2 = key2.unwrap().clone();
@@ -115,22 +93,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (text, used_input_file) = read_input_text(text_arg, input_file_arg)?;
     let text = text.trim_end_matches('\n').to_string();
 
-    // Apply normalization only when encrypting plaintext
+    // Normalization is mandatory for encrypt
     let input_text = if mode == "encrypt" {
         normalize_plaintext(&text)
     } else {
         text.clone()
     };
 
-    let dt = if no_pad {
-        DoubleTransposition::new().without_padding()
-    } else if let Some(pc) = pad_char {
-        // take first character of the provided string
-        let ch = pc.chars().next().unwrap_or('X');
-        DoubleTransposition::new().with_pad(ch)
-    } else {
-        DoubleTransposition::new()
-    };
+    let dt = DoubleTransposition::new();
 
     // Helper to compute default output path when input file was used
     let compute_default_output = |input_path: &str| {

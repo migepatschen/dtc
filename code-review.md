@@ -22,69 +22,55 @@
 - **Change request**:
   1. Make `--key1` and `--key2` required at clap definition level.
   2. Remove manual `is_none` gate and `exit(0)` path.
-  3. If custom handling is kept, return non-zero exit code for invalid arguments.
+  3. Ensure invalid argument paths always return non-zero exit codes.
 - **Suggested test updates**:
   - Add integration test asserting missing key args returns failure status.
 
-### 2) README claims interactive key prompt that does not exist (`High`)
+### 2) Padding mode conflicts with required exact round-trip behavior (`High`)
+- **Where**: `dtc-core/src/double_transposition.rs:20-28`, `dtc-core/src/double_transposition.rs:279-284`, `dtc-cli/src/main.rs:60-71`, `dtc-cli/src/main.rs:125-133`
+- **What**: The implementation supports pad/no-pad modes and strips trailing pad chars in decrypt when padding is enabled.
+- **Why this is a problem**: This creates unavoidable ambiguity for plaintexts ending in the pad character and violates exact round-trip requirements.
+- **Impact**: Lossy behavior in core API and extra CLI surface (`--no-pad`, `--pad-char`) that should not exist.
+- **Change request**:
+  1. Remove padding modes from `dtc-core` API and internals.
+  2. Make encrypt/decrypt strictly length-preserving and exactly invertible.
+  3. Remove `--no-pad` and `--pad-char` from CLI and docs/tests.
+- **Suggested test updates**:
+  - Add exact round-trip tests including plaintexts ending with `X` and arbitrary trailing characters.
+
+### 3) README claims interactive key prompt that is not implemented and not required (`Medium`)
 - **Where**: `dtc-cli/README.md:30`
-- **What**: README says missing keys cause an interactive prompt.
-- **Observed behavior**: No interactive prompt is implemented; app prints help and exits.
-- **Why this is a problem**: Documented behavior diverges from implementation and can mislead users and other agents.
+- **What**: README states missing keys trigger interactive prompting.
+- **Observed behavior**: No interactive prompt exists; app prints help and exits.
+- **Why this is a problem**: Documentation diverges from behavior and from agreed non-interactive requirements.
 - **Change request**:
-  1. Either implement interactive prompt for missing keys, or
-  2. Update README to match current non-interactive behavior.
-- **Suggested test updates**:
-  - Add doc/behavior consistency check in CLI integration tests or a documentation task in release checklist.
+  1. Remove interactive prompt wording from README.
+  2. Explicitly document that keys are required CLI arguments.
 
-### 3) Decryption with padding strips all trailing pad chars, causing data loss ambiguity (`Medium`)
-- **Where**: `dtc-core/src/double_transposition.rs:279-284`
-- **What**: In pad mode, decryption removes all trailing occurrences of the pad char.
-- **Why this is a problem**: Plaintexts that legitimately end with the pad char (default `X`) cannot be recovered exactly.
-- **Impact**: Lossy round-trip even when no normalization is used.
-- **Change request**:
-  1. Decide and document explicit policy: canonical lossy mode vs lossless mode.
-  2. For lossless mode, include plaintext length metadata (or provide dedicated API) so only added padding is removed.
-  3. At minimum, warn in docs that trailing pad characters in original plaintext are ambiguous/lost.
-- **Suggested test updates**:
-  - Add tests for plaintext ending in pad char (`"HELLOX"`, custom pad char endings).
-
-### 4) `--pad-char` silently truncates multi-character input and is not validated against `--no-pad` (`Medium`)
-- **Where**: `dtc-cli/src/main.rs:127-130`
-- **What**: CLI accepts any string for `--pad-char` and silently uses only first character; `--pad-char` + `--no-pad` can be provided together without error.
-- **Why this is a problem**: Hidden coercion causes surprising behavior; conflicting options should be rejected by argument parser.
-- **Change request**:
-  1. Enforce exactly one Unicode scalar for `--pad-char`.
-  2. Add clap conflict rule between `--no-pad` and `--pad-char`.
-  3. Return clear argument error when validation fails.
-- **Suggested test updates**:
-  - Add tests for `--pad-char "AB"` (should fail) and `--no-pad --pad-char X` (should fail).
-
-### 5) Several CLI tests assert `contains(...)` instead of exact output (`Low`)
+### 4) CLI test assertions are partially permissive (`Low`)
 - **Where**: `dtc-cli/tests/cli_integration.rs:62`, `dtc-cli/tests/cli_integration.rs:101`, `dtc-cli/tests/cli_integration.rs:130`
-- **What**: Tests allow partial matches for decrypted output.
-- **Why this is a problem**: False positives possible if extra text/noise appears (warnings, debug text, accidental prefixes/suffixes).
+- **What**: Some tests use `contains(...)` for output checks.
+- **Why this is a problem**: Can hide regressions if unexpected extra output is introduced.
 - **Change request**:
-  1. Compare normalized expected output exactly (after trimming newline where needed).
-  2. Keep one `contains` test only when explicitly validating substring behavior.
+  1. Prefer exact output assertions (allowing only terminal newline trimming where needed).
+  2. Keep `contains` only for tests explicitly validating substring behavior.
 
-## Open Questions / Assumptions
-1. Is lossy behavior in pad mode an intentional product decision, or should exact round-trip be available by default?
-2. Should CLI normalization on encrypt be mandatory, optional via flag, or moved entirely to caller control?
-3. Is interactive key prompting still a requirement, or should CLI stay purely flag/stdin-driven?
+## Confirmed Product Decisions
+1. Pad mode is removed entirely to ensure exact round-trip behavior.
+2. CLI normalization on encrypt is mandatory.
+3. Interactive key prompting is out of scope; CLI remains non-interactive.
 
-## Recommended Execution Plan for Follow-up Agent
-1. **Fix CLI argument contract first**: required keys, proper non-zero failures, option conflicts/validation.
-2. **Align documentation** with implemented behavior immediately after CLI changes.
-3. **Decide and implement pad-mode policy** (lossless option or explicit lossy warnings/tests).
-4. **Harden test assertions** to exact outputs and add new negative tests for argument validation.
+## Updated Execution Plan for Follow-up Agent
+1. **Refactor core API first**: remove pad-mode types/branches and enforce exact invertibility.
+2. **Simplify CLI surface**: remove padding-related flags and keep required `--key1`/`--key2` with non-zero failures.
+3. **Align docs**: update `README.md`, `dtc-core/README.md`, and `dtc-cli/README.md` to reflect mandatory normalization and non-interactive usage.
+4. **Rework tests**: remove pad-mode cases, add exact round-trip and stricter output assertions.
 5. Run:
    - `cargo test --manifest-path C:\_DEV\dtc\Cargo.toml`
    - (Optional) `cargo clippy --workspace --all-targets -- -D warnings`
 
 ## Quick Wins
-- Mark `--key1` and `--key2` as required in clap and remove manual exit branch.
-- Add clap `conflicts_with` between `no-pad` and `pad-char`.
-- Update `dtc-cli/README.md` line describing key prompts.
-- Add regression tests for trailing-pad ambiguity and invalid pad-char input.
-
+- Mark `--key1` and `--key2` as required in clap and remove manual success-exit help branch.
+- Remove `--no-pad` and `--pad-char` parsing and related branches in `dtc-cli`.
+- Remove pad-mode stripping logic from `dtc-core` decryption path.
+- Update `dtc-cli/README.md` to remove interactive prompt statement and document required keys.

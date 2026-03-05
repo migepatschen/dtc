@@ -1,0 +1,13 @@
+[package]
+name = "dtc-egui"
+version = "0.1.0"
+edition = "2024"
+authors = ["GPT-5 mini"]
+description = "egui/eframe UI for the DTC (double transposition cipher) project"
+
+[dependencies]
+eframe = "0.33"
+egui = "0.33"
+# Optional: link to the core library in the workspace
+dtc-core = { path = "../dtc-core" }
+

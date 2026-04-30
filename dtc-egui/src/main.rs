@@ -8,14 +8,14 @@ struct DtcApp {
 }
 
 impl eframe::App for DtcApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        egui::TopBottomPanel::top("top_panel").show(ctx, |ui| {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        egui::Panel::top("top_panel").show_inside(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label("Double Transposition Cipher (dtc)");
             });
         });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show_inside(ui, |ui| {
             ui.heading("Encrypt / Decrypt");
             ui.label("Input");
             ui.text_edit_multiline(&mut self.input);
